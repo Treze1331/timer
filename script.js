@@ -283,10 +283,112 @@ function renderWeeks(){
 }
 weekRoll();renderWeeks();
 renderDetail();
-$("csv").onclick=function(){
-  var t="data,segundos,horas\n";Object.keys(data.days).sort().forEach(function(k){t+=k+","+data.days[k]+","+(data.days[k]/3600).toFixed(2)+"\n"});
-  var a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(t);a.download="estudo.csv";
-  document.body.appendChild(a);a.click();a.remove();
+function norm(s){return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim()}
+function csvCell(v){v=String(v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function say(m){$("iMsg").textContent=m}
+function saveFile(name,text){
+  if(window.claude&&window.claude.use){
+    window.claude.use("downloads").then(function(d){
+      if(!d){say("Download indisponível nesta visualização.");return}
+      return d.save({filename:name,data:text}).then(function(){say("Arquivo "+name+" salvo.")});
+    }).catch(function(e){say(e&&e.code==="declined"?"Download cancelado.":"Não foi possível baixar o arquivo.")});
+  }else{
+    var a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(text);a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+  }
+}
+function buildCsv(){
+  var ks={},t="\ufeffdata,materia,segundos,horas\n";
+  Object.keys(data.days).forEach(function(k){ks[k]=1});
+  data.subs.forEach(function(s){Object.keys(data.slog[s.id]||{}).forEach(function(k){ks[k]=1})});
+  Object.keys(ks).sort().forEach(function(k){
+    var acc=0;
+    data.subs.forEach(function(s){var v=(data.slog[s.id]||{})[k]||0;if(v>0){acc+=v;t+=k+","+csvCell(s.name)+","+v+","+(v/3600).toFixed(2)+"\n"}});
+    var rest=(data.days[k]||0)-acc;
+    if(rest>0)t+=k+",,"+rest+","+(rest/3600).toFixed(2)+"\n";
+  });
+  return t;
+}
+$("csv").onclick=function(){saveFile("estudo.csv",buildCsv())};
+
+/* ---------- importar CSV ---------- */
+var undoSnap=null;
+function parseCsv(text){
+  var lines=text.replace(/^\ufeff/,"").split(/\r?\n/).filter(function(l){return l.trim()!==""});
+  if(!lines.length)return [];
+  var delim=lines[0].split(";").length>lines[0].split(",").length?";":",";
+  return lines.map(function(l){
+    var out=[],cur="",q=false;
+    for(var i=0;i<l.length;i++){var c=l[i];
+      if(q){if(c==='"'){if(l[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+      else if(c==='"')q=true;else if(c===delim){out.push(cur);cur=""}else cur+=c}
+    out.push(cur);return out.map(function(x){return x.trim()});
+  });
+}
+function toKey(v){
+  var m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v),y,mo,d;
+  if(m){y=+m[1];mo=+m[2];d=+m[3]}
+  else{m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(v);if(!m)return "";d=+m[1];mo=+m[2];y=+m[3]}
+  var dt=new Date(y,mo-1,d);
+  if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d)return "";
+  return key(dt);
+}
+function importCsv(text,mode){
+  var rows=parseCsv(text);if(!rows.length)return "O arquivo está vazio.";
+  var hd=rows[0].map(norm);
+  function idx(al){for(var i=0;i<hd.length;i++)if(al.indexOf(hd[i])>=0)return i;return -1}
+  var cD=idx(["data","date","dia"]),cS,cH,cM,cB;
+  if(cD>=0){cS=idx(["segundos","seconds"]);cH=idx(["horas","hours"]);cM=idx(["minutos","minutes","min"]);cB=idx(["materia","disciplina","subject"]);rows=rows.slice(1)}
+  else{cD=0;cS=1;cH=-1;cM=-1;cB=-1}
+  if(cS<0&&cH<0&&cM<0)return "Não achei colunas de tempo (segundos, horas ou minutos).";
+  var recs=[],bad=0;
+  rows.forEach(function(r){
+    function g(c){return c>=0&&r[c]!==undefined&&r[c]!==""?parseFloat(String(r[c]).replace(",",".")):NaN}
+    var k=toKey(r[cD]||""),vs=g(cS),vh=g(cH),vm=g(cM);
+    var sec=!isNaN(vs)?vs:!isNaN(vh)?vh*3600:!isNaN(vm)?vm*60:NaN;
+    if(!k||isNaN(sec)||sec<0){bad++;return}
+    recs.push({k:k,b:cB>=0?(r[cB]||""):"",s:Math.min(86400,Math.round(sec))});
+  });
+  if(!recs.length)return "Nenhuma linha válida encontrada.";
+  undoSnap=JSON.stringify({days:data.days,subs:data.subs,slog:data.slog});
+  var by={},newSubs=0;
+  recs.forEach(function(x){(by[x.k]=by[x.k]||[]).push(x)});
+  function subByName(n){
+    var q=norm(n);
+    for(var i=0;i<data.subs.length;i++)if(norm(data.subs[i].name)===q)return data.subs[i];
+    var s={id:uid(),name:n.slice(0,40),color:COLORS[data.subs.length%COLORS.length],tasks:[]};
+    data.subs.push(s);data.slog[s.id]={};newSubs++;return s;
+  }
+  Object.keys(by).forEach(function(k){
+    var list=by[k],tot=0,hasSub=list.some(function(x){return x.b&&norm(x.b)!=="sem materia"});
+    list.forEach(function(x){tot+=x.s});
+    if(mode==="rep"&&hasSub)data.subs.forEach(function(s){if(data.slog[s.id])delete data.slog[s.id][k]});
+    list.forEach(function(x){
+      if(x.b&&norm(x.b)!=="sem materia"){var s=subByName(x.b),L=data.slog[s.id]=data.slog[s.id]||{};L[k]=(L[k]||0)+x.s}
+    });
+    if(mode==="add")data.days[k]=Math.min(86400,(data.days[k]||0)+tot);
+    else{var ss=0;data.subs.forEach(function(s){ss+=(data.slog[s.id]||{})[k]||0});data.days[k]=Math.min(86400,Math.max(tot,ss))}
+  });
+  if(!selSub&&data.subs.length)selSub=data.subs[0].id;
+  save();render();heavy();renderDetail();
+  return "Importado: "+recs.length+" registro"+(recs.length===1?"":"s")+" em "+Object.keys(by).length+" dia"+(Object.keys(by).length===1?"":"s")
+    +(newSubs?", "+newSubs+" matéria"+(newSubs===1?"":"s")+" nova"+(newSubs===1?"":"s"):"")+(bad?", "+bad+" linha"+(bad===1?"":"s")+" ignorada"+(bad===1?"":"s"):"")+".";
+}
+$("csvImp").onclick=function(){$("csvFile").value="";$("csvFile").click()};
+$("csvFile").onchange=function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  if(f.size>5e6){say("Arquivo grande demais (máximo 5 MB).");return}
+  var r=new FileReader();
+  r.onload=function(){say(importCsv(String(r.result),$("iMode").value));$("csvUndo").classList.toggle("hide",!undoSnap)};
+  r.onerror=function(){say("Não consegui ler o arquivo.")};
+  r.readAsText(f,"utf-8");
+};
+$("csvUndo").onclick=function(){
+  if(!undoSnap)return;
+  var o=JSON.parse(undoSnap);data.days=o.days;data.subs=o.subs;data.slog=o.slog;undoSnap=null;
+  if(!subOf(selSub))selSub=data.subs.length?data.subs[0].id:null;
+  if(!subOf(data.cfg.active))data.cfg.active=null;
+  save();render();heavy();renderDetail();this.classList.add("hide");say("Importação desfeita.");
 };
 $("tabs").addEventListener("click",function(e){
   var b=e.target.closest("button");if(!b)return;

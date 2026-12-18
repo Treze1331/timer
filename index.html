@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Estudo Timer</title>
-<meta name="claude:search" content="Painel de cronômetro de estudo em estilo maximalista, com blocos coloridos por período. Inicia, pausa, ajusta o tempo à mão, organiza matérias com tarefas e horas por matéria, zera as tarefas toda semana guardando um histórico semanal, mostra um painel de progresso das tarefas com horas por semana de cada matéria e encerra o dia, entra em standby sem mouse ou teclado, e mostra meta diária em anel, horas da semana, mês e ano, gráfico de barras, mapa de calor e histórico. Traz no topo uma caricatura de três cadetes militares. Parecido com um time tracker ou painel de hábitos.">
+<meta name="claude:search" content="Painel de cronômetro de estudo em estilo maximalista, com blocos coloridos por período. Inicia, pausa, ajusta o tempo à mão, organiza matérias com tarefas e horas por matéria, zera as tarefas toda semana guardando um histórico semanal, mostra um painel de progresso das tarefas com horas por semana de cada matéria, importa e exporta CSV e encerra o dia, entra em standby sem mouse ou teclado, e mostra meta diária em anel, horas da semana, mês e ano, gráfico de barras, mapa de calor e histórico. Traz no topo uma caricatura de três cadetes militares. Parecido com um time tracker ou painel de hábitos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
@@ -88,7 +88,14 @@
   <section class="pan low">
     <div class="seg" id="tabs"><button data-t="historico" class="on">Histórico</button><button data-t="config">Configurações</button></div>
     <div id="historico">
-      <div class="btns" style="justify-content:flex-end;margin:0 0 10px"><button class="sec" id="csv" style="--fgc:var(--tx)">Exportar CSV</button></div>
+      <div class="adj2" style="justify-content:flex-end;margin:0 0 12px">
+        <span class="sub" id="iMsg" aria-live="polite"></span>
+        <select id="iMode" aria-label="Modo de importação"><option value="rep">Substituir os dias do arquivo</option><option value="add">Somar aos dias existentes</option></select>
+        <input type="file" id="csvFile" accept=".csv,text/csv,text/plain" class="hide">
+        <button class="sec" id="csvImp" style="--fgc:var(--tx)">Importar CSV</button>
+        <button class="sec hide" id="csvUndo" style="--fgc:var(--tx)">Desfazer importação</button>
+        <button class="sec" id="csv" style="--fgc:var(--tx)">Exportar CSV</button>
+      </div>
       <div class="scroll"><table><thead><tr><th>Data</th><th>Dia</th><th>Horas</th><th>% da meta</th></tr></thead><tbody id="rows"></tbody></table></div>
     </div>
     <div id="config" class="hide">

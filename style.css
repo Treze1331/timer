@@ -82,6 +82,7 @@ input[type=number]{width:90px;padding:9px;border-radius:8px;border:1px solid var
 .add input,.adj2 input[type=date],.adj2 input[type=number]{padding:10px;border-radius:8px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:500 14px var(--fm)}
 .add input{flex:1;min-width:0;font-family:var(--fb);font-size:16px}
 .adj2 input[type=number]{width:72px}
+.adj2 select{padding:10px;border-radius:8px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:500 14px var(--fb)}
 .adj2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .add button,.adj2 button,.sd .btns button{padding:10px 14px;font-size:14px}
 .sd h3{display:flex;align-items:center;gap:10px;font:400 2rem/1.1 var(--fd);margin:0 0 12px}
