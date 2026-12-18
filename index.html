@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Estudo Timer</title>
+<meta name="claude:search" content="Painel de cronômetro de estudo em estilo maximalista, com blocos coloridos por período. Inicia, pausa, ajusta o tempo à mão, organiza matérias com tarefas e horas por matéria, zera as tarefas toda semana guardando um histórico semanal, mostra um painel de progresso das tarefas com horas por semana de cada matéria e encerra o dia, entra em standby sem mouse ou teclado, e mostra meta diária em anel, horas da semana, mês e ano, gráfico de barras, mapa de calor e histórico. Traz no topo uma caricatura de três cadetes militares. Parecido com um time tracker ou painel de hábitos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="tick" aria-hidden="true"><div class="tk" id="tk"></div></div>
+<main class="g">
+  <section class="ban">
+    <img src="foto.jpg" width="450" height="450" alt="Caricatura de três cadetes militares lado a lado, com as etiquetas EFOM, AFA e EEAR nos uniformes.">
+    <div><h1>Estudo Timer</h1><p>Cronômetro, matérias e tarefas em um só lugar.</p></div>
+  </section>
+  <section class="hero" id="hero" data-s="parado">
+    <div class="st"><i class="dot"></i><span id="status">Parado</span></div>
+    <div>
+      <div id="clock" aria-label="Tempo estudado hoje">00:00:00</div>
+      <div class="sub" id="sess">Sessão atual: 0h 00min</div>
+    </div>
+    <div>
+      <div class="btns"><button id="toggle">Iniciar estudo</button><button id="end" class="sec">Encerrar o dia</button><button id="adjBtn" class="sec">Ajustar tempo</button></div>
+      <div class="adj hide" id="adj">
+        <input type="date" id="aDate" aria-label="Data">
+        <input type="number" id="aH" min="0" max="24" placeholder="h" aria-label="Horas">
+        <input type="number" id="aM" min="0" max="59" placeholder="min" aria-label="Minutos">
+        <button data-op="set">Definir total</button><button data-op="add" class="sec">Somar</button><button data-op="sub" class="sec">Subtrair</button>
+        <span class="sub" id="aMsg" aria-live="polite"></span>
+      </div>
+    </div>
+  </section>
+  <section class="ring" id="ring"></section>
+  <section class="blk b1" id="b1"></section>
+  <section class="blk b2" id="b2"></section>
+  <section class="blk b3" id="b3"></section>
+
+  <section class="pan chart">
+    <h2>Horas estudadas</h2>
+    <div class="seg" id="modes"><button data-m="d" class="on">14 dias</button><button data-m="w">12 semanas</button><button data-m="m">12 meses</button></div>
+    <div class="c" id="chart"></div>
+  </section>
+  <section class="pan heat">
+    <h2>Últimas 17 semanas</h2>
+    <div class="hm" id="heat"></div>
+    <div class="lg">Cada quadrado é um dia. Quanto mais cheio, mais perto da meta.</div>
+  </section>
+
+  <section class="pan subj">
+    <h2>Matérias e tarefas</h2>
+    <div class="wk" id="wkBar"></div>
+    <div class="lg" id="wkLg" style="margin:0 0 4px"></div>
+    <div class="lg" id="wkReset" style="margin:0 0 18px"></div>
+    <div class="sj">
+      <aside>
+        <div id="subList"></div>
+        <div class="add"><input type="text" id="sName" placeholder="Nova matéria" maxlength="40" aria-label="Nome da matéria"><button id="sAdd">Criar</button></div>
+      </aside>
+      <div class="sd" id="subDet"></div>
+    </div>
+  </section>
+
+  <section class="pan tdash">
+    <h2>Painel de tarefas</h2>
+    <div class="kp" id="kp"></div>
+    <div class="td2">
+      <div><h4>Concluídas por dia nesta semana</h4><div class="c2" id="tdDay"></div></div>
+      <div><h4>Progresso por matéria</h4><div id="tdSub"></div></div>
+    </div>
+    <h4>Taxa de conclusão por semana</h4>
+    <div class="c2" id="tdWeeks"></div>
+    <h4>Horas por semana de cada matéria (últimas 8 semanas)</h4>
+    <div class="c2" id="tdWH"></div>
+    <div class="scroll" style="margin-bottom:26px"><table id="tdTbl"></table></div>
+    <h4>Pendentes de todas as matérias</h4>
+    <div id="tdPend"></div>
+  </section>
+
+  <section class="pan">
+    <h2>Semanas anteriores</h2>
+    <div id="wkHist"></div>
+  </section>
+
+  <section class="pan low">
+    <div class="seg" id="tabs"><button data-t="historico" class="on">Histórico</button><button data-t="config">Configurações</button></div>
+    <div id="historico">
+      <div class="btns" style="justify-content:flex-end;margin:0 0 10px"><button class="sec" id="csv" style="--fgc:var(--tx)">Exportar CSV</button></div>
+      <div class="scroll"><table><thead><tr><th>Data</th><th>Dia</th><th>Horas</th><th>% da meta</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+    <div id="config" class="hide">
+      <label>Standby após <input type="number" id="cStandby" min="1" max="240"> minutos sem atividade</label>
+      <label>Meta diária <input type="number" id="cMeta" min="0.5" max="24" step="0.5"> horas</label>
+      <label><input type="checkbox" id="cAuto"> Retomar sozinho ao voltar a mexer no mouse ou teclado</label>
+      <label><input type="checkbox" id="cBg"> Não entrar em standby com a aba em segundo plano</label>
+      <p class="note">O site só enxerga mouse e teclado dentro desta aba. Se você estuda em outra janela ou no papel, marque a última opção. Os dados ficam salvos neste navegador.</p>
+      <div class="btns" style="margin-top:8px"><button id="save" style="--fgc:var(--tx)">Salvar configurações</button><button class="sec" id="theme" style="--fgc:var(--tx)">Alternar tema</button></div>
+    </div>
+  </section>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
