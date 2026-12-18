@@ -374,14 +374,18 @@ function importCsv(text,mode){
   return "Importado: "+recs.length+" registro"+(recs.length===1?"":"s")+" em "+Object.keys(by).length+" dia"+(Object.keys(by).length===1?"":"s")
     +(newSubs?", "+newSubs+" matéria"+(newSubs===1?"":"s")+" nova"+(newSubs===1?"":"s"):"")+(bad?", "+bad+" linha"+(bad===1?"":"s")+" ignorada"+(bad===1?"":"s"):"")+".";
 }
-$("csvImp").onclick=function(){$("csvFile").value="";$("csvFile").click()};
 $("csvFile").onchange=function(){
   var f=this.files&&this.files[0];if(!f)return;
   if(f.size>5e6){say("Arquivo grande demais (máximo 5 MB).");return}
   var r=new FileReader();
   r.onload=function(){say(importCsv(String(r.result),$("iMode").value));$("csvUndo").classList.toggle("hide",!undoSnap)};
   r.onerror=function(){say("Não consegui ler o arquivo.")};
-  r.readAsText(f,"utf-8");
+  r.readAsText(f,"utf-8");this.value="";
+};
+$("csvPaste").onclick=function(){
+  var t=$("csvText").value;
+  if(!t.trim()){say("Cole o conteúdo do CSV primeiro.");return}
+  say(importCsv(t,$("iMode").value));$("csvUndo").classList.toggle("hide",!undoSnap);
 };
 $("csvUndo").onclick=function(){
   if(!undoSnap)return;

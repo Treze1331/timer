@@ -91,11 +91,15 @@
       <div class="adj2" style="justify-content:flex-end;margin:0 0 12px">
         <span class="sub" id="iMsg" aria-live="polite"></span>
         <select id="iMode" aria-label="Modo de importação"><option value="rep">Substituir os dias do arquivo</option><option value="add">Somar aos dias existentes</option></select>
-        <input type="file" id="csvFile" accept=".csv,text/csv,text/plain" class="hide">
-        <button class="sec" id="csvImp" style="--fgc:var(--tx)">Importar CSV</button>
+        <input type="file" id="csvFile" class="vh">
+        <label for="csvFile" class="btnl" id="csvImp">Importar CSV</label>
         <button class="sec hide" id="csvUndo" style="--fgc:var(--tx)">Desfazer importação</button>
         <button class="sec" id="csv" style="--fgc:var(--tx)">Exportar CSV</button>
       </div>
+      <details style="margin:0 0 14px"><summary class="sub" style="cursor:pointer">A janela de arquivos não abriu? Cole o conteúdo do CSV aqui</summary>
+        <textarea id="csvText" rows="5" placeholder="data,materia,segundos,horas&#10;2026-12-01,Matemática,3600,1.00" aria-label="Conteúdo do CSV" style="display:block;width:100%;margin:10px 0;padding:10px;border-radius:8px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:500 13px var(--fm)"></textarea>
+        <button class="sec" id="csvPaste" style="--fgc:var(--tx)">Importar texto colado</button>
+      </details>
       <div class="scroll"><table><thead><tr><th>Data</th><th>Dia</th><th>Horas</th><th>% da meta</th></tr></thead><tbody id="rows"></tbody></table></div>
     </div>
     <div id="config" class="hide">
