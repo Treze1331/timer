@@ -2,9 +2,10 @@
 "use strict";
 var KEY="estudo-timer:v1";
 var data={days:{},subs:[],slog:{},weeks:[],lastWeek:null,cfg:{standbyMin:5,meta:4,auto:true,bg:false,theme:"dark",active:null}};var endT=null;
-try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);data.days=o.days||{};data.subs=o.subs||[];data.slog=o.slog||{};data.weeks=o.weeks||[];data.lastWeek=o.lastWeek||null;Object.assign(data.cfg,o.cfg||{});}}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
+try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);data.days=o.days||{};data.run=o.run||null;data.subs=o.subs||[];data.slog=o.slog||{};data.weeks=o.weeks||[];data.lastWeek=o.lastWeek||null;Object.assign(data.cfg,o.cfg||{});}}catch(e){}
+function save(){try{data.run=state==="estudando"?{t:Date.now()}:null;localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
 document.documentElement.dataset.theme=data.cfg.theme;
+var loadedRun=data.run||null;data.run=null;
 
 var $=function(id){return document.getElementById(id)};
 var DIAS=["dom","seg","ter","qua","qui","sex","sáb"],MESES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
@@ -20,21 +21,21 @@ function hms(s){return pad(Math.floor(s/3600))+":"+pad(Math.floor(s%3600/60))+":
 function hm(s){return Math.floor(s/3600)+"h "+pad(Math.floor(s%3600/60))+"min"}
 
 /* ---------- motor ---------- */
-var state="parado",last=Date.now(),carry=0,session=0,lastAct=Date.now(),lastSave=0,n=0;
+var wasHid=false,state="parado",last=Date.now(),carry=0,session=0,lastAct=Date.now(),lastSave=0,n=0;
 function addToday(sec){var k=key(new Date());data.days[k]=Math.max(0,(data.days[k]||0)+sec);var a=data.cfg.active;if(a&&subOf(a)){var L=data.slog[a]=data.slog[a]||{};L[k]=Math.max(0,(L[k]||0)+sec)}}
 function touch(){lastAct=Date.now();if(state==="standby"&&data.cfg.auto){state="estudando";last=Date.now();carry=0}}
 ["mousemove","mousedown","keydown","wheel","touchstart","scroll"].forEach(function(ev){window.addEventListener(ev,touch,{passive:true})});
 function tick(){
   var now=Date.now(),delta=(now-last)/1000;last=now;n++;weekRoll();
   if(state==="estudando"){
-    if(delta>120)delta=1;
+    if(delta>43200||(delta>120&&!wasHid))delta=1;
     carry+=delta;var whole=Math.floor(carry);carry-=whole;
     if(whole>0){addToday(whole);session+=whole}
     var limit=data.cfg.standbyMin*60,idle=(now-lastAct)/1000;
-    if(!(document.hidden&&data.cfg.bg)&&idle>=limit){addToday(-limit);session=Math.max(0,session-limit);state="standby";save();notify()}
+    if(data.cfg.standby!==false&&!document.hidden&&document.hasFocus()&&idle>=limit){addToday(-limit);session=Math.max(0,session-limit);state="standby";save();notify()}
   }
   if(now-lastSave>15000){lastSave=now;save()}
-  render();if(n%15===0)heavy();
+  wasHid=document.hidden;render();if(n%15===0)heavy();
 }
 function notify(){try{if("Notification" in window&&Notification.permission==="granted")new Notification("Estudo Timer",{body:"Timer pausado por inatividade (standby)."})}catch(e){}}
 $("toggle").onclick=function(){
@@ -74,8 +75,6 @@ function render(){
     $(p[0]).innerHTML='<h2>'+p[1]+'</h2><div class="h">'+hm(cur)+'</div>'+p[5]()+'<div><div class="pc"><span>'+pct+'% da meta</span><span>'+p[3]+' dias</span></div><div class="pb"><i style="width:'+Math.min(100,pct)+'%"></i></div></div><div class="dl">'+dl+'</div>';
     tk+=p[1].toUpperCase()+" "+hm(cur)+" ◆ ";
   });
-  var item='<span>'+ST[state][0].toUpperCase()+' ◆ HOJE '+hm(t)+' ('+Math.round(pd*100)+'%) ◆ '+tk+'</span>';
-  $("tk").innerHTML=item+item;$("tk").dataset.on=state==="estudando"?"1":"0";
 }
 $("modes").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;mode=b.dataset.m;[].forEach.call(this.children,function(x){x.classList.toggle("on",x===b)});renderChart()});
 var mode="d";
@@ -142,7 +141,7 @@ function renderList(){
     if(w[i]>0){seg+='<i style="flex:'+w[i]+';background:'+s.color+'" title="'+esc(s.name)+'"></i>';lg.push(esc(s.name)+" "+hm(w[i]))}
   });
   $("subList").innerHTML=h||'<p class="note">Nenhuma matéria ainda.</p>';
-  $("wkBar").innerHTML=seg;renderTDash();
+  $("wkBar").innerHTML=seg;renderTDash();syncAct();
   var nw=new Date(),rm=addDays(monday(day0(nw)),7)-nw;
   $("wkReset").textContent="As tarefas zeram no domingo à meia-noite (em "+Math.floor(rm/864e5)+"d "+Math.floor(rm%864e5/36e5)+"h) e as horas da semana ficam salvas abaixo.";
   $("wkLg").innerHTML=tot?"Esta semana: "+lg.join(" · "):"Nenhuma hora registrada por matéria nesta semana. Escolha uma matéria e use “Contar no cronômetro”.";
@@ -206,7 +205,7 @@ function renderTDash(){
   var today=day0(new Date()),ws=monday(today),all=[],pend=0,done=0,h="";
   data.subs.forEach(function(s){s.tasks.forEach(function(t){all.push({t:t,s:s});if(t.done)done++;else pend++})});
   var tot=pend+done,rate=tot?Math.round(done*100/tot):0;
-  el.innerHTML='<div style="background:var(--amb)"><span>Pendentes</span><b>'+pend+'</b></div><div style="background:var(--lime)"><span>Concluídas</span><b>'+done+'</b></div><div style="background:var(--pink)"><span>Taxa de conclusão</span><b>'+rate+'%</b></div>';
+  el.innerHTML='<div><span>Pendentes</span><b>'+pend+'</b></div><div><span>Concluídas</span><b>'+done+'</b></div><div><span>Taxa de conclusão</span><b>'+rate+'%</b></div>';
   var cnt=[0,0,0,0,0,0,0],L=["seg","ter","qua","qui","sex","sáb","dom"];
   all.forEach(function(x){if(x.t.done&&x.t.doneAt){var i=Math.round((pk(x.t.doneAt)-ws)/864e5);if(i>=0&&i<7)cnt[i]++}});
   var mx=Math.max(1,Math.max.apply(null,cnt));
@@ -394,19 +393,48 @@ $("csvUndo").onclick=function(){
   if(!subOf(data.cfg.active))data.cfg.active=null;
   save();render();heavy();renderDetail();this.classList.add("hide");say("Importação desfeita.");
 };
-$("tabs").addEventListener("click",function(e){
-  var b=e.target.closest("button");if(!b)return;
-  [].forEach.call(this.children,function(x){x.classList.toggle("on",x===b)});
-  ["historico","config"].forEach(function(id){$(id).classList.toggle("hide",id!==b.dataset.t)});
-});
-function loadCfg(){$("cStandby").value=data.cfg.standbyMin;$("cMeta").value=data.cfg.meta;$("cAuto").checked=data.cfg.auto;$("cBg").checked=data.cfg.bg}
+$("nav").addEventListener("click",function(e){var b=e.target.closest("button");if(b)showView(b.dataset.v)});
+function showView(v){
+  [].forEach.call($("nav").children,function(x){x.classList.toggle("on",x.dataset.v===v)});
+  ["estudar","materias","stats","ajustes"].forEach(function(id){$("v-"+id).classList.toggle("on",id===v)});
+  if(v!=="estudar")heavy();window.scrollTo(0,0);
+}
+var selSig="";
+function syncAct(){
+  var sel=$("actSel"),sig=data.subs.map(function(s){return s.id+s.name}).join("|");
+  if(sig!==selSig){selSig=sig;sel.innerHTML='<option value="">Sem matéria</option>'+data.subs.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+'</option>'}).join("")}
+  if(document.activeElement!==sel)sel.value=data.cfg.active&&subOf(data.cfg.active)?data.cfg.active:"";
+  $("hint").classList.toggle("hide",data.subs.length>0);
+}
+$("actSel").onchange=function(){data.cfg.active=this.value||null;save();renderDetail();renderList();render()};
+function loadCfg(){$("cStandby").value=data.cfg.standbyMin;$("cMeta").value=data.cfg.meta;$("cAuto").checked=data.cfg.auto;$("cBg").checked=data.cfg.standby!==false}
 $("save").onclick=function(){
   data.cfg.standbyMin=Math.min(240,Math.max(1,parseInt($("cStandby").value)||5));
   data.cfg.meta=Math.min(24,Math.max(0.5,parseFloat($("cMeta").value)||4));
-  data.cfg.auto=$("cAuto").checked;data.cfg.bg=$("cBg").checked;
+  data.cfg.auto=$("cAuto").checked;data.cfg.standby=$("cBg").checked;
   save();loadCfg();render();heavy();var sb=$("save");sb.textContent="Salvo";setTimeout(function(){sb.textContent="Salvar configurações"},1800);
 };
 $("theme").onclick=function(){data.cfg.theme=data.cfg.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=data.cfg.theme;save();renderHeat()};
 window.addEventListener("beforeunload",save);
-loadCfg();render();heavy();setInterval(tick,1000);
+window.addEventListener("pagehide",save);
+window.addEventListener("focus",function(){lastAct=Date.now()});
+document.addEventListener("visibilitychange",function(){if(document.hidden){wasHid=true;save()}else{lastAct=Date.now();tick()}});
+function startTicker(){
+  try{
+    var w=new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(0)},1000)"],{type:"text/javascript"})));
+    w.onmessage=tick;w.onerror=function(){w.terminate();setInterval(tick,1000)};return;
+  }catch(e){}
+  setInterval(tick,1000);
+}
+(function(){
+  var p=loadedRun;if(!p||!p.t)return;
+  var gap=Math.round((Date.now()-p.t)/1000);if(gap<0||gap>14*3600)return;
+  function go(){state="estudando";last=Date.now();lastAct=Date.now();carry=0;addToday(gap);session+=gap;save();render()}
+  if(gap<=120){go();return}
+  $("resumeTxt").textContent="O cronômetro estava rodando quando você saiu, há "+hm(gap)+". Contar esse tempo e continuar?";
+  $("resume").classList.remove("hide");
+  $("rOk").onclick=function(){go();$("resume").classList.add("hide")};
+  $("rNo").onclick=function(){$("resume").classList.add("hide")};
+})();
+loadCfg();render();heavy();startTicker();
 })();
